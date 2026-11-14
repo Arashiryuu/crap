@@ -1,7 +1,7 @@
 /**
  * @name MemberCount
  * @author Arashiryuu
- * @version 3.0.18
+ * @version 3.0.19
  * @description Displays a server's member-count at the top of the member-list, can be styled with the `#MemberCount` selector.
  * @authorId 238108500109033472
  * @authorLink https://github.com/Arashiryuu
@@ -55,10 +55,10 @@ module.exports = (meta) => {
 	const Filters = Object.create(Webpack.Filters);
 	Object.assign(Filters, {
 		/**
-		 * @param {!number} id
+		 * @param {!string} id
 		 * @returns {!FilterFunction}
 		 */
-		byId: (id = 1) => (...m) => m.pop() === Number(id),
+		byId: (id = '1') => (...m) => m.pop() === String(id),
 		/**
 		 * @type {!FilterFunction}
 		 */
@@ -84,6 +84,17 @@ module.exports = (meta) => {
 		}
 	});
 
+	/**
+	 * @param {!string[]} keys
+	 * @returns {!FilterFunction}
+	 */
+	const byKeys = (...keys) => (m) => {
+		if (!m) return false;
+		const vs = Object.values(m);
+		if (!vs.every((v) => typeof v === 'string')) return false;
+		return keys.every((k) => vs.find((v) => v.split('_')[0] === k));
+	};
+
 	const queries = [
 		// gone, reduced to atoms...
 		{
@@ -101,33 +112,28 @@ module.exports = (meta) => {
 		{
 			filter: Filters.byKeys('Messages', '_languages')
 		},
-		// gone, reduced to atoms...
-		// {
-		// 	filter: Filters.byKeys('createToast', 'popToast')
-		// },
 		{
-			filter: Filters.byKeys('Ei', 'OZ'), //('renderSection:', 'renderListHeader:'),
-			searchExports: true
-			// raw: true
+			filter: Filters.byKeys('Ei', 'OZ'), //Filters.byStrings('renderSection:', 'renderListHeader:'),
+			searchExports: true,
+			raw: true
 		},
 		{
 			filter: Filters.byKeys('inspect', 'promisify')
 		},
-		// {
-		// 	filter: Filters.byStrings('stores', 'getStateFromStores', 'useStateFromStores'),
-		// 	searchExports: true
-		// },
 		{
-			filter: Filters.byKeys('dividerDefault')
+			filter: byKeys('dividerDefault')
 		},
 		{
-			filter: Filters.byKeys('members', 'container', 'membersWrap')
+			filter: byKeys('members', 'container', 'membersWrap')
 		},
 		{
-			/**
-			 * @type {!FilterFunction}
-			 */
-			filter: (m) => m?.container?.endsWith('13cf1') //Filters.byKeys('header', 'container', 'text-sm/medium')
+			filter: byKeys('body-sm/medium')
+		},
+		{
+			// @ts-ignore
+			filter: (m) => m && typeof m.k === 'string' && m.k.endsWith('kRH1UI')
+			// single export module, very pointless but hey that's Discord's way
+			// { k: 'container_kRH1UI' }
 		}
 	];
 
@@ -156,8 +162,6 @@ module.exports = (meta) => {
 		GuildMemberCountStore: MemberCountStores,
 		SelectedGuildStore
 	} = Webpack.Stores;
-
-	// const ListThin = Utils.findInTree(BulkModule, Filters.Forwarded.byStrings('renderSection:', 'renderListHeader:'));
 
 	/**
 	 * @template T
@@ -514,15 +518,17 @@ module.exports = (meta) => {
 	 */
 	const toSelector = (className) => `.${className.split(' ').join('.')}`;
 
-	// const memberListClasses = mClasses.reduce((o, dict) => {
-	// 	const descriptors = Object.getOwnPropertyDescriptors(dict);
-	// 	for (const [key, desc] of Object.entries(descriptors)) {
-	// 		if (desc.enumerable) continue;
-	// 		o[key] = desc.value;
-	// 	}
-	// 	return o;
-	// }, {});
-	const memberListClasses = Object.assign({}, ...mClasses);
+	/** @type {!Record<string, string>} */
+	const memberListClasses = {};
+	for (const mClass of mClasses) {
+		for (const key in mClass) {
+			const value = mClass[key];
+			if (!value) continue;
+			const [split] = value.split('_');
+			memberListClasses[split] = value;
+		}
+	}
+	// const memberListClasses = Object.assign({}, ...mClasses);
 	/**
 	 * Current selectors for the member-list.
 	 */
@@ -1253,7 +1259,7 @@ module.exports = (meta) => {
 				className: Utils.className({
 					[memberListClasses.membersGroup]: typeof memberListClasses.membersGroup !== 'undefined',
 					[memberListClasses.container]: typeof memberListClasses.container !== 'undefined',
-					[memberListClasses.text]: typeof memberListClasses.text !== 'undefined'
+					// [memberListClasses['body-sm/medium']]: typeof memberListClasses['body-sm/medium'] !== 'undefined'
 				}),
 				children: [
 					ce(Row, {
@@ -1280,7 +1286,7 @@ module.exports = (meta) => {
 					className: Utils.className({
 						[memberListClasses.membersGroup]: typeof memberListClasses.membersGroup !== 'undefined',
 						[memberListClasses.container]: typeof memberListClasses.container !== 'undefined',
-						[memberListClasses.text]: typeof memberListClasses.text !== 'undefined'
+						// // [memberListClasses['body-sm/medium']]: typeof memberListClasses['body-sm/medium'] !== 'undefined'
 					}),
 					children: [
 						ce(Row, {
@@ -1505,7 +1511,7 @@ module.exports = (meta) => {
 					}
 					return ret;
 				};
-				Patcher.after(ListThin, 'OZ', onMemberList);
+				Patcher.after(ListThin.exports, 'OZ', onMemberList);
 				updateMemberList();
 			},
 			ContextMenu (state) {
@@ -1652,6 +1658,24 @@ module.exports = (meta) => {
 		 * @type {!Record<string, Prettify<BD.Changes>[]>}
 		 */
 		static Old = {
+			'3.0.18': [
+				{
+					type: Changelogs.Types.Fixed.TYPE,
+					title: Changelogs.Types.Fixed.TITLE,
+					items: [
+						'Reconcile module queries with most recent Discord update changes.'
+					]
+				}
+			],
+			'3.0.17': [
+				{
+					type: Changelogs.Types.Fixed.TYPE,
+					title: Changelogs.Types.Fixed.TITLE,
+					items: [
+						'Introduce fallback for missing version data in config file.'
+					]
+				}
+			],
 			'3.0.16': [
 				{
 					type: Changelogs.Types.Fixed.TYPE,
@@ -1777,6 +1801,19 @@ module.exports = (meta) => {
 		}
 	};
 
+	/* Manually Observe */
+	const observer = new MutationObserver((changes) => {
+		if (!DOM_MODE || counter.isConnected) return;
+		reconnect();
+		appendCounter();
+	});
+	const observe = () => {
+		observer.observe(document.body, { childList: true, subtree: true });
+	};
+	const disconn = () => {
+		observer.disconnect();
+	};
+
 	/* Build */
 
 	Object.assign(plugin, {
@@ -1787,6 +1824,7 @@ module.exports = (meta) => {
 			if (DOM_MODE) {
 				appendCounter();
 				connect();
+				observe();
 			}
 			Patches.apply();
 			Changelogs.show();
@@ -1797,6 +1835,7 @@ module.exports = (meta) => {
 			if (DOM_MODE) {
 				removeCounter();
 				disconnect();
+				disconn();
 			}
 			DOM.removeStyle(CSSKey);
 		},
@@ -1812,18 +1851,6 @@ module.exports = (meta) => {
 					}
 				}
 			});
-		},
-		/**
-		 * Global observer provided by BD.
-		 * @param {!MutationRecord} change
-		 */
-		observer (change) {
-			if (DOM_MODE) {
-				if (!counter.isConnected) {
-					reconnect();
-					appendCounter();
-				}
-			}
 		}
 	});
 
