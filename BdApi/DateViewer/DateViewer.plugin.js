@@ -1,7 +1,7 @@
 /**
  * @name DateViewer
  * @author Arashiryuu
- * @version 1.0.27
+ * @version 1.0.28
  * @description Displays the current date, weekday, and time.
  * @authorId 238108500109033472
  * @authorLink https://github.com/Arashiryuu
@@ -59,10 +59,10 @@ module.exports = (meta) => {
 	const Filters = Object.create(Webpack.Filters);
 	Object.assign(Filters, {
 		/**
-		 * @param {!number} id
+		 * @param {!string} id
 		 * @returns {!FilterFunction}
 		 */
-		byId: (id = 1) => (...m) => m.pop() === Number(id),
+		byId: (id = '1') => (...m) => m.pop() === String(id),
 		/**
 		 * @type {!FilterFunction}
 		 */
@@ -88,6 +88,17 @@ module.exports = (meta) => {
 		}
 	});
 
+	/**
+	 * @param {!string[]} keys
+	 * @returns {!FilterFunction}
+	 */
+	const byKeys = (...keys) => (m) => {
+		if (!m) return false;
+		const vs = Object.values(m);
+		if (!vs.every((v) => typeof v === 'string')) return false;
+		return keys.every((k) => vs.find((v) => v.split('_')[0] === k));
+	};
+
 	const raf = requestAnimationFrame;
 	const toString = Function.call.bind(Object.prototype.toString);
 
@@ -107,24 +118,19 @@ module.exports = (meta) => {
 		{
 			filter: Filters.byKeys('Messages', '_languages')
 		},
-		// {
-		// 	filter: Filters.byKeys('createToast', 'popToast')
-		// },
 		{
-			/**
-			 * @type {!FilterFunction}
-			 */
-			filter: Filters.byKeys('Ei', 'OZ'), //byStrings('renderSection:', 'renderListHeader:'),
-			searchExports: true
+			filter: Filters.byKeys('Ei', 'OZ'), //Filters.byStrings('renderSection:', 'renderListHeader:'),
+			searchExports: true,
+			raw: true
 		},
 		{
-			filter: Filters.byId(364522)
+			filter: Filters.byId('95362') // old: 364522
 		},
 		{
 			filter: Filters.byKeys('inspect', 'promisify')
 		},
 		{
-			filter: Filters.byKeys('members', 'container', 'membersWrap')
+			filter: byKeys('members', 'membersWrap')
 		}
 	];
 	const modules = Webpack.getBulk(...queries);
@@ -134,7 +140,7 @@ module.exports = (meta) => {
 		ListThin,
 		ListGroupDM,
 		{ inspect },
-		...mClasses
+		mClasses
 	] = modules.slice(3);
 	// const ListThin = Utils.findInTree(BulkModule, Filters.Forwarded.byStrings('renderSection:', 'renderListHeader:'));
 	// const ListGroupDM = Utils.findInTree(BulkModule, Filters.Forwarded.byStrings('paddingFix:', 'scrollerRef:'));
@@ -448,18 +454,15 @@ module.exports = (meta) => {
 	 */
 	const toSelector = (className) => `.${className.split(' ').join('.')}`;
 
-	// const memberListClasses = {};
-	// for (const classes of mClasses) {
-	// 	/**
-	// 	 * @type {!PropertyDescriptorMap}
-	// 	 */
-	// 	const descs = Object.getOwnPropertyDescriptors(classes);
-	// 	for (const [key, desc] of Object.entries(descs)) {
-	// 		if (desc.enumerable) continue;
-	// 		memberListClasses[key] = desc.value;
-	// 	}
-	// }
-	const memberListClasses = Object.assign({}, ...mClasses);
+	/** @type {!Record<string, string>} */
+	const memberListClasses = {};
+	for (const key in mClasses) {
+		const value = mClasses[key];
+		if (!value) continue;
+		const [split] = value.split('_');
+		memberListClasses[split] = value;
+	}
+	// const memberListClasses = Object.assign({}, ...mClasses);
 	/**
 	 * Current selector for the member-list.
 	 */
@@ -1200,7 +1203,7 @@ module.exports = (meta) => {
 		};
 
 		// MemberList and Threads
-		Patcher.after(ListThin, 'OZ', listPatch);
+		Patcher.after(ListThin.exports, 'OZ', listPatch);
 		// GroupDMs
 		if (!ListGroupDM || !ListGroupDM.Ip) return;
 		Patcher.after(ListGroupDM, 'Ip', listPatch);
@@ -1211,6 +1214,7 @@ module.exports = (meta) => {
 		if (DOM_MODE) {
 			appendRoot();
 			connect();
+			observe();
 		}
 		// teeUpdates();
 		patchMemberList(promises.state);
@@ -1222,6 +1226,7 @@ module.exports = (meta) => {
 		if (DOM_MODE) {
 			removeRoot();
 			disconnect();
+			disconn();
 		}
 		Patcher.unpatchAll();
 	};
@@ -1318,6 +1323,24 @@ module.exports = (meta) => {
 		 * @type {!Record<string, Prettify<BD.Changes>[]>}
 		 */
 		static Old = {
+			'1.0.27': [
+				{
+					type: Changelogs.Types.Fixed.TYPE,
+					title: Changelogs.Types.Fixed.TITLE,
+					items: [
+						'Reconcile module acquisition with recent update.'
+					]
+				}
+			],
+			'1.0.26': [
+				{
+					type: Changelogs.Types.Fixed.TYPE,
+					title: Changelogs.Types.Fixed.TITLE,
+					items: [
+						'Reconcile module query for patching into "Active Now" sidebar.'
+					]
+				}
+			],
 			'1.0.25': [
 				{
 					type: Changelogs.Types.Fixed.TYPE,
@@ -1446,6 +1469,18 @@ module.exports = (meta) => {
 		}
 	};
 
+	/* Manually Observe */
+	const observer = new MutationObserver((changes) => {
+		if (!DOM_MODE || viewRoot.isConnected) return;
+		raf(appendRoot);
+	});
+	const observe = () => {
+		observer.observe(document.body, { childList: true, subtree: true });
+	};
+	const disconn = () => {
+		observer.disconnect();
+	};
+
 	/* Build */
 
 	Object.assign(plugin, {
@@ -1471,15 +1506,6 @@ module.exports = (meta) => {
 					}
 				}
 			});
-		},
-		/**
-		 * Global observer provided by BD.
-		 * @param {!MutationRecord} change
-		 */
-		observer (change) {
-			if (DOM_MODE) {
-				if (!viewRoot.isConnected) raf(appendRoot);
-			}
 		}
 	});
 
