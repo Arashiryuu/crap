@@ -1,7 +1,7 @@
 /**
  * @name DateViewer
  * @author Arashiryuu
- * @version 1.0.28
+ * @version 1.0.29
  * @description Displays the current date, weekday, and time.
  * @authorId 238108500109033472
  * @authorLink https://github.com/Arashiryuu
@@ -1188,7 +1188,7 @@ module.exports = (meta) => {
 			const type = data['data-list-id']?.split('-')[0] ?? data.className?.split('_')[0];
 			if (settings.activeNow && type === 'scroller') {
 				const cn = data.className?.split('_').pop();
-				if (!isNil(data.id) || !isNil(data.fade) || cn && (cn.startsWith('c1') || cn.startsWith('9d'))) return value;
+				if (!isNil(data.id) || !isNil(data.fade) || cn && (cn.startsWith('M3') || cn.startsWith('c1') || cn.startsWith('9d'))) return value;
 				const ret = /** @type {!any[]} */ (value.props.children.props.children);
 				if (Array.isArray(ret[0]) && ret[0].length && Object.hasOwn(ret[0][0].props, 'rawGame')) return value;
 				if (ret.find((fiber) => fiber?.key === instanceKey)) return value;
@@ -1314,7 +1314,7 @@ module.exports = (meta) => {
 				type: Changelogs.Types.Fixed.TYPE,
 				title: Changelogs.Types.Fixed.TITLE,
 				items: [
-					'Reconcile module acquisition with recent update.'
+					'Fix viewer appearing in context-menu dropdown menus.'
 				]
 			}
 		];
@@ -1323,6 +1323,15 @@ module.exports = (meta) => {
 		 * @type {!Record<string, Prettify<BD.Changes>[]>}
 		 */
 		static Old = {
+			'1.0.28': [
+				{
+					type: Changelogs.Types.Fixed.TYPE,
+					title: Changelogs.Types.Fixed.TITLE,
+					items: [
+						'Reconcile module acquisition with recent update.'
+					]
+				}
+			],
 			'1.0.27': [
 				{
 					type: Changelogs.Types.Fixed.TYPE,
